@@ -1,0 +1,37 @@
+trigger:
+- main
+
+pool:
+  name: Default  # replace with your self-hosted agent pool
+
+variables:
+  IMAGE_NAME: myacrnamejava.azurecr.io/myapp:1.0
+
+stages:
+- stage: Build
+  jobs:
+  - job: Build
+    steps:
+    - task: Maven@3
+      inputs:
+        mavenPomFile: 'pom.xml'
+        goals: 'clean package'
+
+    - script: |
+        docker build -t $(IMAGE_NAME) .
+        az acr login --name myacrnamejava
+        docker push $(IMAGE_NAME)
+      displayName: 'Build & Push Docker Image'
+
+- stage: Deploy
+  jobs:
+  - deployment: Deploy
+    environment: 'aks-environment'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - script: |
+              kubectl apply -f deployment.yaml
+            displayName: 'Deploy to AKS'
+
